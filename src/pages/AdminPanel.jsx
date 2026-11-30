@@ -210,6 +210,7 @@ export const AdminPanel = () => {
                             <select value={newProduct.tcg} onChange={(e) => setNewProduct({ ...newProduct, tcg: e.target.value })} className="w-full border rounded-lg px-3 py-2 text-sm bg-white">
                                 <option value="Pokémon">Pokémon</option>
                                 <option value="Yu-Gi-Oh!">Yu-Gi-Oh!</option>
+                                <option value="Kingdom Beast">Kingdom Beast</option>
                                 <option value="One Piece">One Piece</option>
                                 <option value="Magic: The Gathering">Magic: The Gathering</option>
                                 <option value="Accesorios">Accesorios</option>

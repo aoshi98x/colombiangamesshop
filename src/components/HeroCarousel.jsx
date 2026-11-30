@@ -19,6 +19,14 @@ const BANNERS = [
         title: "Kingdom Beast TCG y Nuevos juegos",
         subtitle: "Sitio oficial para comprar producto y juegos 100% colombianos",
         bgColor: "from-slate-900/90 via-slate-900/50 to-transparent"
+    },
+    {
+        id: 3,
+        image: "https://www.dexerto.com/cdn-image/wp-content/uploads/2022/03/25/How-many-Pokemon-cards-are-there.jpg",
+        badge: "¡Coleccionalas todas!",
+        title: "Pokémon TCG",
+        subtitle: "Encuentra tus pokemons favoritos en sobres, cajas y accesorios en un solo lugar. ",
+        bgColor: "from-slate-900/90 via-slate-900/50 to-transparent"
     }
 ];
 

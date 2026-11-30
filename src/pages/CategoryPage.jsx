@@ -3,11 +3,11 @@ import { useMemo, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useProducts } from '../hooks/useProducts';
 import { ProductCard } from '../components/ProductCard';
-import { 
-    Loader2, 
-    Sparkles, 
-    ArrowLeft, 
-    Search, 
+import {
+    Loader2,
+    Sparkles,
+    ArrowLeft,
+    Search,
     Filter,
     PackageOpen
 } from 'lucide-react';
@@ -19,7 +19,7 @@ const CATEGORY_METADATA = {
         title: 'Pokémon TCG',
         badge: 'Cartas Coleccionables',
         description: 'Explora cartas individuales, expansiones recientes, cajas selladas y cartas ultra raras de Pokémon.',
-        bannerImage: 'https://images.unsplash.com/photo-1613770920295-90f81544dd53?auto=format&fit=crop&w=1600&q=80',
+        bannerImage: 'https://www.dexerto.com/cdn-image/wp-content/uploads/2022/03/25/How-many-Pokemon-cards-are-there.jpg',
         bgColor: 'from-amber-500/90 via-amber-600/60 to-slate-900/80',
     },
     'yu-gi-oh!': {
@@ -57,6 +57,13 @@ const CATEGORY_METADATA = {
         bannerImage: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?auto=format&fit=crop&w=1600&q=80',
         bgColor: 'from-purple-800/90 via-indigo-900/60 to-slate-900/80',
     },
+    'Kingdom Beast': {
+        title: 'Kingdom Beast',
+        badge: 'Juego de Cartas Coleccionables',
+        description: 'Elige a tu reina, jura lealtad y ¡conquista todos los territorios!',
+        bannerImage: 'https://blogger.googleusercontent.com/img/b/R29vZ2xl/AVvXsEi3gY1yaSs30TKb2phfklWs51aIfVx4RW2bCTGc7pUDuairJbQH3JNJXxcB6kTTB6wEvP87_OwIJwYv04A1oJY6S-AvXCXNtbCtyhpNEI_KuYAxFdCN8TimbIjth2Pizbqwimfwx4pyuJLiG3VlZvbrwst3cB9t9WLiY8JrL7TELBrjdGlO3ghYOC_8sTw/s1600/Banner_2.png',
+        bgColor: 'from-purple-800/90 via-indigo-900/60 to-slate-900/80',
+    },
     'promos-accesorios': {
         title: 'Promos y Accesorios',
         badge: 'Protección & Colección',
@@ -85,9 +92,9 @@ export const CategoryPage = () => {
     const slugLower = decodedSlug.toLowerCase();
 
     // Determinar si es la sección combinada de "Promos y Accesorios"
-    const isPromosOrAccessories = slugLower === 'promos-accesorios' || 
-                                  slugLower === 'promos y accesorios' || 
-                                  slugLower === 'accesorios';
+    const isPromosOrAccessories = slugLower === 'promos-accesorios' ||
+        slugLower === 'promos y accesorios' ||
+        slugLower === 'accesorios';
 
     // Metadata visual del encabezado
     const meta = CATEGORY_METADATA[slugLower] || {
@@ -135,13 +142,13 @@ export const CategoryPage = () => {
     // Filtrado por buscador y ordenamiento dentro de la categoría
     const filteredProducts = useMemo(() => {
         let result = categoryProducts.filter((product) => {
-            const matchesSearch = 
+            const matchesSearch =
                 product.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 product.expansion.toLowerCase().includes(searchQuery.toLowerCase()) ||
                 (product.rarity && product.rarity.toLowerCase().includes(searchQuery.toLowerCase()));
 
-            const matchesExpansion = 
-                selectedExpansion === 'Todas' || 
+            const matchesExpansion =
+                selectedExpansion === 'Todas' ||
                 product.expansion === selectedExpansion;
 
             return matchesSearch && matchesExpansion;

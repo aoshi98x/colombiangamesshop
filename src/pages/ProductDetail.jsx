@@ -186,8 +186,8 @@ export const ProductDetail = () => {
                                 onClick={handleAddMultiple}
                                 disabled={isOutOfStock}
                                 className={`flex-1 py-3.5 px-6 rounded-xl font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 transition-all ${isOutOfStock
-                                        ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
-                                        : 'bg-cg-blue hover:bg-cg-blue-dark text-white shadow-md cursor-pointer active:scale-98'
+                                    ? 'bg-slate-100 text-slate-400 cursor-not-allowed'
+                                    : 'bg-cg-blue hover:bg-cg-blue-dark text-white shadow-md cursor-pointer active:scale-98'
                                     }`}
                             >
                                 <ShoppingCart className="w-5 h-5" />
@@ -198,11 +198,10 @@ export const ProductDetail = () => {
                                 type="button"
                                 onClick={() => toggleFavorite(product)}
                                 title={isFavorite(product.id) ? "Quitar de favoritos" : "Guardar en favoritos"}
-                                className={`py-3.5 px-4 rounded-xl font-bold text-sm border flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                                    isFavorite(product.id)
+                                className={`py-3.5 px-4 rounded-xl font-bold text-sm border flex items-center justify-center gap-2 transition-all cursor-pointer ${isFavorite(product.id)
                                         ? 'bg-rose-50 text-rose-600 border-rose-200'
                                         : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50 hover:text-rose-600'
-                                }`}
+                                    }`}
                             >
                                 <Heart className={`w-5 h-5 ${isFavorite(product.id) ? 'fill-current' : ''}`} />
                                 <span className="hidden sm:inline">
