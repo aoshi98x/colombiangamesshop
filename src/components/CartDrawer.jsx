@@ -1,9 +1,26 @@
 // src/components/CartDrawer.jsx
-import { useState } from 'react';
-import { X, Trash2, Plus, Minus, ShoppingBag, ArrowRight, Loader2, ShieldCheck, MessageCircle, CreditCard, Truck } from 'lucide-react';
+import { useState, useEffect, useMemo } from 'react';
+import {
+    X,
+    Trash2,
+    Plus,
+    Minus,
+    ShoppingBag,
+    ArrowRight,
+    Loader2,
+    MessageCircle,
+    CreditCard,
+    Truck,
+    MapPin,
+    PackageCheck,
+    AlertCircle,
+    RefreshCw
+} from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { formatCOP, FALLBACK_IMAGE } from '../hooks/useProducts';
 import { createMercadoPagoPreference } from '../services/mercadoPago';
+import { quoteShipping, saveOrder, estimatePackageFromCart } from '../services/envioClick';
+import { COLOMBIAN_CITIES } from '../data/colombianCities';
 
 const WHATSAPP_PHONE = "573000000000"; // 👈 Reemplaza con tu número de WhatsApp de ventas (con código de país 57)
 
@@ -12,13 +29,71 @@ export const CartDrawer = () => {
     const [paymentType, setPaymentType] = useState('mercadopago'); // 'mercadopago' o 'contraentrega'
     const [isProcessing, setIsProcessing] = useState(false);
 
-    // Estados del formulario para Contraentrega
+    // Datos del cliente y envío
     const [formData, setFormData] = useState({
         fullName: '',
-        address: '',
+        phone: '',
         documentId: '',
         email: '',
+        cityDaneCode: '',
+        address: '',
+        suburb: ''
     });
+
+    // Estados de cotización Envíoclick
+    const [shippingRates, setShippingRates] = useState([]);
+    const [selectedRate, setSelectedRate] = useState(null);
+    const [quotingShipping, setQuotingShipping] = useState(false);
+    const [quoteError, setQuoteError] = useState(null);
+
+    const selectedCity = useMemo(
+        () => COLOMBIAN_CITIES.find((c) => c.daneCode === formData.cityDaneCode) || null,
+        [formData.cityDaneCode]
+    );
+
+    const shippingCost = selectedRate ? Number(selectedRate.total) || 0 : 0;
+    const grandTotal = totalPrice + shippingCost;
+
+    // Limpiar o recotizar cuando cambia el carrito, ciudad o método de pago
+    useEffect(() => {
+        if (!isCartOpen || cart.length === 0 || !formData.cityDaneCode) {
+            setShippingRates([]);
+            setSelectedRate(null);
+            setQuoteError(null);
+            return;
+        }
+
+        let cancelled = false;
+        const fetchRates = async () => {
+            setQuotingShipping(true);
+            setQuoteError(null);
+            try {
+                const rates = await quoteShipping({
+                    destinationDaneCode: formData.cityDaneCode,
+                    cart,
+                    contentValue: totalPrice,
+                    codValue: paymentType === 'contraentrega' ? totalPrice : 0
+                });
+                if (cancelled) return;
+                setShippingRates(rates);
+                setSelectedRate(rates.length > 0 ? rates[0] : null);
+                if (rates.length === 0) {
+                    setQuoteError('No hay transportadoras disponibles para esta ruta.');
+                }
+            } catch (err) {
+                if (!cancelled) {
+                    setShippingRates([]);
+                    setSelectedRate(null);
+                    setQuoteError(err.message || 'No se pudo cotizar el envío automáticamente.');
+                }
+            } finally {
+                if (!cancelled) setQuotingShipping(false);
+            }
+        };
+
+        fetchRates();
+        return () => { cancelled = true; };
+    }, [formData.cityDaneCode, paymentType, totalPrice, isCartOpen, cart.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
     if (!isCartOpen) return null;
 
@@ -26,47 +101,133 @@ export const CartDrawer = () => {
         setFormData({ ...formData, [e.target.name]: e.target.value });
     };
 
+    const handleManualRequote = async () => {
+        if (!formData.cityDaneCode || cart.length === 0) return;
+        setQuotingShipping(true);
+        setQuoteError(null);
+        try {
+            const rates = await quoteShipping({
+                destinationDaneCode: formData.cityDaneCode,
+                cart,
+                contentValue: totalPrice,
+                codValue: paymentType === 'contraentrega' ? totalPrice : 0
+            });
+            setShippingRates(rates);
+            setSelectedRate(rates.length > 0 ? rates[0] : null);
+        } catch (err) {
+            setQuoteError(err.message || 'Error al recotizar.');
+        } finally {
+            setQuotingShipping(false);
+        }
+    };
+
     const handleCheckout = async (e) => {
         e.preventDefault();
         if (cart.length === 0 || isProcessing) return;
 
+        if (!formData.fullName.trim() || !formData.phone.trim() || !formData.documentId.trim() || !formData.email.trim() || !formData.cityDaneCode || !formData.address.trim()) {
+            alert("Por favor completa todos los datos obligatorios de envío y contacto.");
+            return;
+        }
+
+        const orderId = `CG-${Date.now()}`;
+        const pkg = estimatePackageFromCart(cart);
+
+        const orderPayload = {
+            orderId,
+            createdAt: new Date().toISOString(),
+            paymentMethod: paymentType,
+            paymentStatus: paymentType === 'contraentrega' ? 'Contraentrega' : 'Pendiente Pago',
+            customer: {
+                ...formData,
+                cityName: selectedCity?.name || '',
+                department: selectedCity?.department || '',
+                zipCode: selectedCity?.zipCode || '110111'
+            },
+            items: cart.map((item) => ({
+                id: item.id,
+                name: item.name,
+                tcg: item.tcg,
+                condition: item.condition || 'NM',
+                price: item.price,
+                quantity: item.quantity
+            })),
+            package: pkg,
+            shipping: selectedRate ? {
+                idRate: selectedRate.idRate,
+                carrier: selectedRate.carrier,
+                product: selectedRate.product,
+                deliveryDays: selectedRate.deliveryDays,
+                total: selectedRate.total
+            } : null,
+            subtotal: totalPrice,
+            shippingCost,
+            total: grandTotal
+        };
+
         if (paymentType === 'mercadopago') {
             setIsProcessing(true);
             try {
-                await createMercadoPagoPreference(cart);
+                // Guardar el pedido en Google Sheets (si está configurado) antes de ir a Mercado Pago
+                try {
+                    await saveOrder(orderPayload);
+                } catch (orderErr) {
+                    console.warn("Aviso al registrar orden previa:", orderErr);
+                }
+
+                await createMercadoPagoPreference(
+                    cart,
+                    selectedRate,
+                    orderPayload.customer,
+                    orderId
+                );
             } catch (error) {
                 console.error("Error en Checkout:", error);
                 alert("Hubo un problema al conectar con Mercado Pago. Inténtalo de nuevo.");
                 setIsProcessing(false);
             }
         } else {
-            // Flujo Contraentrega -> WhatsApp
-            if (!formData.fullName || !formData.address || !formData.documentId || !formData.email) {
-                alert("Por favor completa todos los datos de envío y contacto.");
-                return;
+            // Flujo Contraentrega -> Guardar orden + WhatsApp
+            setIsProcessing(true);
+            try {
+                try {
+                    await saveOrder(orderPayload);
+                } catch (orderErr) {
+                    console.warn("Aviso al registrar orden contraentrega:", orderErr);
+                }
+
+                const siteUrl = window.location.origin + window.location.pathname;
+
+                const itemsText = cart.map((item, index) => {
+                    const productLink = `${siteUrl}#/producto/${item.id}`;
+                    return `${index + 1}. *${item.name}* (${item.tcg} - ${item.condition || 'NM'})\n   Cantidad: ${item.quantity} | Precio: ${formatCOP(item.price * item.quantity)}\n   🔗 Ver producto: ${productLink}`;
+                }).join('\n\n');
+
+                const shippingText = selectedRate
+                    ? `🚚 *Envío (${selectedRate.carrier} - ${selectedRate.product}):* ${formatCOP(selectedRate.total)} (Ref. Tarifa #${selectedRate.idRate})\n`
+                    : `🚚 *Envío:* Por coordinar con asesor\n`;
+
+                const message = encodeURIComponent(
+                    `🛒 *NUEVO PEDIDO #${orderId} - CONTRAENTREGA*\n\n` +
+                    `👤 *Cliente:* ${formData.fullName}\n` +
+                    `📱 *Teléfono:* ${formData.phone}\n` +
+                    `🆔 *Cédula/ID:* ${formData.documentId}\n` +
+                    `🏙️ *Ciudad:* ${selectedCity ? `${selectedCity.name} (${selectedCity.department})` : ''}\n` +
+                    `📍 *Dirección:* ${formData.address}${formData.suburb ? ` - Barrio ${formData.suburb}` : ''}\n` +
+                    `📧 *Correo:* ${formData.email}\n\n` +
+                    `📦 *PRODUCTOS:* \n${itemsText}\n\n` +
+                    `💵 *Subtotal:* ${formatCOP(totalPrice)}\n` +
+                    shippingText +
+                    `💰 *TOTAL A PAGAR:* ${formatCOP(grandTotal)}\n\n` +
+                    `_Aviso de datos: Autorizo el uso de mis datos exclusivamente para almacenamiento como cliente, compartir promociones y procesar la compra._`
+                );
+
+                window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${message}`, '_blank');
+                clearCart();
+                setIsCartOpen(false);
+            } finally {
+                setIsProcessing(false);
             }
-
-            const siteUrl = window.location.origin + window.location.pathname;
-
-            let itemsText = cart.map((item, index) => {
-                const productLink = `${siteUrl}#/producto/${item.id}`;
-                return `${index + 1}. *${item.name}* (${item.tcg} - ${item.condition || 'NM'})\n   Cantidad: ${item.quantity} | Precio: ${formatCOP(item.price * item.quantity)}\n   🔗 Ver producto: ${productLink}`;
-            }).join('\n\n');
-
-            const message = encodeURIComponent(
-                `🛒 *NUEVO PEDIDO - CONTRAENTREGA*\n\n` +
-                `👤 *Cliente:* ${formData.fullName}\n` +
-                `🆔 *Cédula/ID:* ${formData.documentId}\n` +
-                `📍 *Dirección:* ${formData.address}\n` +
-                `📧 *Correo:* ${formData.email}\n\n` +
-                `📦 *PRODUCTOS:* \n${itemsText}\n\n` +
-                `💰 *TOTAL A PAGAR:* ${formatCOP(totalPrice)}\n\n` +
-                `_Aviso de datos: Autorizo el uso de mis datos exclusivamente para almacenamiento como cliente, compartir promociones y procesar la compra._`
-            );
-
-            window.open(`https://wa.me/${WHATSAPP_PHONE}?text=${message}`, '_blank');
-            clearCart();
-            setIsCartOpen(false);
         }
     };
 
@@ -183,69 +344,186 @@ export const CartDrawer = () => {
                                     </div>
                                 </div>
 
-                                {/* Formulario condicional para Contraentrega */}
-                                {paymentType === 'contraentrega' && (
-                                    <form onSubmit={handleCheckout} id="contraentrega-form" className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3 animate-fadeIn">
-                                        <h3 className="text-xs font-bold text-slate-700 uppercase">Datos de Envío y Contacto</h3>
+                                {/* Datos de Envío y Cotizador Envíoclick (para ambos métodos) */}
+                                <form id="checkout-form" onSubmit={handleCheckout} className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                                    <div className="flex items-center justify-between">
+                                        <h3 className="text-xs font-bold text-slate-700 uppercase flex items-center gap-1.5">
+                                            <MapPin className="w-3.5 h-3.5 text-cg-blue" />
+                                            Datos de Envío y Contacto
+                                        </h3>
+                                    </div>
 
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nombre y Apellido *</label>
+                                        <input
+                                            type="text" required name="fullName" value={formData.fullName} onChange={handleInputChange}
+                                            placeholder="Ej: Carlos Pérez" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
+                                        />
+                                    </div>
+
+                                    <div className="grid grid-cols-2 gap-2">
                                         <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Nombre y Apellido *</label>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Teléfono / Celular *</label>
                                             <input
-                                                type="text" required name="fullName" value={formData.fullName} onChange={handleInputChange}
-                                                placeholder="Ej: Carlos Pérez" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                                                type="tel" required name="phone" value={formData.phone} onChange={handleInputChange}
+                                                placeholder="3001234567" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
                                             />
                                         </div>
-
-                                        <div className="grid grid-cols-2 gap-2">
-                                            <div>
-                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Número de Identificación *</label>
-                                                <input
-                                                    type="text" required name="documentId" value={formData.documentId} onChange={handleInputChange}
-                                                    placeholder="Cédula / NIT" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs"
-                                                />
-                                            </div>
-                                            <div>
-                                                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Correo Electrónico *</label>
-                                                <input
-                                                    type="email" required name="email" value={formData.email} onChange={handleInputChange}
-                                                    placeholder="correo@ejemplo.com" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs"
-                                                />
-                                            </div>
-                                        </div>
-
                                         <div>
-                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Dirección de Entrega y Ciudad *</label>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Cédula / NIT *</label>
+                                            <input
+                                                type="text" required name="documentId" value={formData.documentId} onChange={handleInputChange}
+                                                placeholder="Número de ID" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Correo Electrónico *</label>
+                                        <input
+                                            type="email" required name="email" value={formData.email} onChange={handleInputChange}
+                                            placeholder="correo@ejemplo.com" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-slate-600 mb-1">Ciudad / Municipio de Destino *</label>
+                                        <select
+                                            required
+                                            name="cityDaneCode"
+                                            value={formData.cityDaneCode}
+                                            onChange={handleInputChange}
+                                            className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue cursor-pointer"
+                                        >
+                                            <option value="">Selecciona tu ciudad para cotizar envío...</option>
+                                            {COLOMBIAN_CITIES.map((city) => (
+                                                <option key={city.daneCode} value={city.daneCode}>
+                                                    {city.name} ({city.department})
+                                                </option>
+                                            ))}
+                                        </select>
+                                    </div>
+
+                                    <div className="grid grid-cols-3 gap-2">
+                                        <div className="col-span-2">
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Dirección de Entrega *</label>
                                             <input
                                                 type="text" required name="address" value={formData.address} onChange={handleInputChange}
-                                                placeholder="Calle 123 # 45-67, Bogotá" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs"
+                                                placeholder="Calle 123 # 45-67 Apto 201" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
                                             />
                                         </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-slate-600 mb-1">Barrio</label>
+                                            <input
+                                                type="text" name="suburb" value={formData.suburb} onChange={handleInputChange}
+                                                placeholder="Ej: Chapinero" className="w-full bg-white border border-slate-300 rounded-lg px-3 py-2 text-xs focus:outline-none focus:border-cg-blue"
+                                            />
+                                        </div>
+                                    </div>
 
-                                        <p className="text-[10px] text-slate-500 leading-tight pt-1">
-                                            🔒 <strong>Aviso de uso de datos:</strong> Sus datos serán utilizados exclusivamente para almacenamiento como cliente, compartir promociones y procesar la compra.
-                                        </p>
-                                    </form>
-                                )}
+                                    {/* Cotizador Envíoclick */}
+                                    {formData.cityDaneCode && (
+                                        <div className="pt-2 border-t border-slate-200 space-y-2">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-[11px] font-bold uppercase text-slate-700 flex items-center gap-1.5">
+                                                    <PackageCheck className="w-3.5 h-3.5 text-cg-blue" />
+                                                    Opciones de Envío (Envíoclick)
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={handleManualRequote}
+                                                    disabled={quotingShipping}
+                                                    className="text-[11px] text-cg-blue hover:underline font-semibold flex items-center gap-1 cursor-pointer"
+                                                >
+                                                    <RefreshCw className={`w-3 h-3 ${quotingShipping ? 'animate-spin' : ''}`} />
+                                                    Recotizar
+                                                </button>
+                                            </div>
+
+                                            {quotingShipping ? (
+                                                <div className="flex items-center gap-2 text-xs text-slate-500 bg-white p-3 rounded-lg border border-slate-200">
+                                                    <Loader2 className="w-4 h-4 animate-spin text-cg-blue shrink-0" />
+                                                    <span>Consultando tarifas de transportadoras...</span>
+                                                </div>
+                                            ) : quoteError ? (
+                                                <div className="flex items-start gap-2 text-[11px] text-amber-800 bg-amber-50 p-2.5 rounded-lg border border-amber-200">
+                                                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                                    <div>
+                                                        <p className="font-semibold">{quoteError}</p>
+                                                        <p className="text-amber-700/80 mt-0.5">
+                                                            Puedes continuar y coordinaremos el costo de envío contigo tras confirmar tu compra.
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            ) : (
+                                                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                                                    {shippingRates.map((rate) => {
+                                                        const isSelected = selectedRate?.idRate === rate.idRate;
+                                                        return (
+                                                            <button
+                                                                key={rate.idRate}
+                                                                type="button"
+                                                                onClick={() => setSelectedRate(rate)}
+                                                                className={`w-full flex items-center justify-between p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
+                                                                    isSelected
+                                                                        ? 'bg-sky-50 border-cg-blue ring-1 ring-cg-blue/30'
+                                                                        : 'bg-white border-slate-200 hover:border-slate-300'
+                                                                }`}
+                                                            >
+                                                                <div>
+                                                                    <span className="text-xs font-extrabold text-slate-800 block">
+                                                                        {rate.carrier}
+                                                                    </span>
+                                                                    <span className="text-[10px] text-slate-500">
+                                                                        {rate.product} • {rate.deliveryDays} {Number(rate.deliveryDays) === 1 ? 'día hábil' : 'días hábiles'}
+                                                                    </span>
+                                                                </div>
+                                                                <span className="text-xs font-black text-cg-blue">
+                                                                    {formatCOP(rate.total)}
+                                                                </span>
+                                                            </button>
+                                                        );
+                                                    })}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    <p className="text-[10px] text-slate-500 leading-tight pt-1">
+                                        🔒 <strong>Aviso de uso de datos:</strong> Sus datos serán utilizados exclusivamente para almacenamiento como cliente, procesar el envío y compartir promociones.
+                                    </p>
+                                </form>
                             </>
                         )}
                     </div>
 
                     {/* Footer / Botón Finalizar */}
                     {cart.length > 0 && (
-                        <div className="p-5 border-t border-slate-200 bg-slate-50 space-y-3">
-                            <div className="flex justify-between items-center text-slate-600 text-sm">
-                                <span>Subtotal</span>
-                                <span className="text-slate-900 font-bold text-base">{formatCOP(totalPrice)}</span>
+                        <div className="p-5 border-t border-slate-200 bg-slate-50 space-y-2.5">
+                            <div className="flex justify-between items-center text-slate-600 text-xs">
+                                <span>Subtotal productos</span>
+                                <span className="text-slate-900 font-bold text-sm">{formatCOP(totalPrice)}</span>
                             </div>
+
+                            <div className="flex justify-between items-center text-slate-600 text-xs">
+                                <span>
+                                    Envío {selectedRate ? `(${selectedRate.carrier})` : ''}
+                                </span>
+                                <span className="text-slate-900 font-bold text-sm">
+                                    {selectedRate ? formatCOP(shippingCost) : 'Por coordinar'}
+                                </span>
+                            </div>
+
                             <div className="border-t border-slate-200 pt-2 flex justify-between items-center text-slate-900 font-extrabold text-lg">
                                 <span>Total</span>
-                                <span className="text-cg-blue">{formatCOP(totalPrice)}</span>
+                                <span className="text-cg-blue">{formatCOP(grandTotal)}</span>
                             </div>
 
                             {paymentType === 'mercadopago' ? (
                                 <button
-                                    onClick={handleCheckout}
-                                    disabled={isProcessing}
+                                    type="submit"
+                                    form="checkout-form"
+                                    disabled={isProcessing || quotingShipping}
                                     className="w-full bg-[#009ee3] hover:bg-[#0082be] disabled:bg-sky-300 text-white py-3.5 rounded-lg font-bold flex items-center justify-center gap-2 shadow-md transition-all text-sm cursor-pointer"
                                 >
                                     {isProcessing ? (
@@ -262,8 +540,10 @@ export const CartDrawer = () => {
                                 </button>
                             ) : (
                                 <button
-                                    onClick={handleCheckout}
-                                    className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-lg font-bold flex items-center justify-center gap-2 shadow-md transition-all text-sm cursor-pointer"
+                                    type="submit"
+                                    form="checkout-form"
+                                    disabled={isProcessing || quotingShipping}
+                                    className="w-full bg-emerald-600 hover:bg-emerald-700 disabled:bg-emerald-300 text-white py-3.5 rounded-lg font-bold flex items-center justify-center gap-2 shadow-md transition-all text-sm cursor-pointer"
                                 >
                                     <MessageCircle className="w-5 h-5" />
                                     Finalizar Contraentrega por WhatsApp

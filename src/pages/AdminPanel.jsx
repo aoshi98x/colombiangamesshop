@@ -16,8 +16,11 @@ import {
     ChevronRight,
     Sparkles,
     X,
-    Loader2
+    Loader2,
+    Truck,
+    Layers
 } from 'lucide-react';
+import { AdminOrdersTab } from '../components/AdminOrdersTab';
 import logoImg from '../assets/logo.png';
 
 const APPS_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbzbRTgtBgG6mEURxF44CsSZ3cSas8JY_M5-26lZnkUcIeaLaAHjwq6REpoEFrbBZxc8/exec";
@@ -132,6 +135,7 @@ export const AdminPanel = () => {
     const [statusMsg, setStatusMsg] = useState(null);
     const [localEdits, setLocalEdits] = useState({});
     const [editingDetailId, setEditingDetailId] = useState(null);
+    const [activeTab, setActiveTab] = useState('inventory'); // 'inventory' | 'orders'
 
     // Creación de producto y presets
     const [showNewForm, setShowNewForm] = useState(false);
@@ -466,13 +470,15 @@ export const AdminPanel = () => {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3">
-                    <button
-                        onClick={() => { setShowNewForm(!showNewForm); setEditingDetailId(null); }}
-                        className="bg-cg-blue hover:bg-cg-blue-dark text-white font-bold px-4 py-2.5 rounded-lg text-xs uppercase flex items-center gap-2 cursor-pointer"
-                    >
-                        <PackagePlus className="w-4 h-4" />
-                        {showNewForm ? 'Cerrar' : 'Nuevo Producto'}
-                    </button>
+                    {activeTab === 'inventory' && (
+                        <button
+                            onClick={() => { setShowNewForm(!showNewForm); setEditingDetailId(null); }}
+                            className="bg-cg-blue hover:bg-cg-blue-dark text-white font-bold px-4 py-2.5 rounded-lg text-xs uppercase flex items-center gap-2 cursor-pointer"
+                        >
+                            <PackagePlus className="w-4 h-4" />
+                            {showNewForm ? 'Cerrar' : 'Nuevo Producto'}
+                        </button>
+                    )}
 
                     <button
                         onClick={() => window.location.reload()}
@@ -491,6 +497,39 @@ export const AdminPanel = () => {
                     </button>
                 </div>
             </div>
+
+            {/* Pestañas del Panel */}
+            <div className="flex items-center gap-2 mb-6">
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('inventory')}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+                        activeTab === 'inventory'
+                            ? 'bg-cg-blue text-white border-cg-blue shadow-xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                >
+                    <Layers className="w-4 h-4" />
+                    Inventario
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setActiveTab('orders')}
+                    className={`px-4 py-2.5 rounded-xl text-xs font-bold flex items-center gap-2 transition-all cursor-pointer border ${
+                        activeTab === 'orders'
+                            ? 'bg-cg-blue text-white border-cg-blue shadow-xs'
+                            : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-50'
+                    }`}
+                >
+                    <Truck className="w-4 h-4" />
+                    Pedidos y Guías (Envíoclick)
+                </button>
+            </div>
+
+            {activeTab === 'orders' ? (
+                <AdminOrdersTab password={password} onAuthError={clearSession} />
+            ) : (
+                <>
 
             {statusMsg && (
                 <div className={`p-4 rounded-xl mb-6 flex items-center gap-3 text-sm font-medium border ${statusMsg.type === 'success' ? 'bg-emerald-50 text-emerald-800 border-emerald-200' : 'bg-rose-50 text-rose-800 border-rose-200'
@@ -920,6 +959,8 @@ export const AdminPanel = () => {
                         </button>
                     </div>
                 </div>
+            )}
+                </>
             )}
         </div>
     );
