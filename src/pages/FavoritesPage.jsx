@@ -19,7 +19,7 @@ export const FavoritesPage = () => {
     const { products, loading } = useProducts();
     const { addToCart, cart } = useCart();
 
-    const WHATSAPP_NUMBER = "573000000000";
+    const WHATSAPP_NUMBER = "573502334146";
 
     return (
         <div className="min-h-screen bg-slate-50/50 pb-16 font-sans">

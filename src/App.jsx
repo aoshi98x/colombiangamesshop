@@ -167,7 +167,7 @@ function StoreContent() {
             Facebook
           </a>
           <span>•</span>
-          <a href="https://wa.me/573000000000" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
+          <a href="https://wa.me/573502334146" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 transition-colors">
             WhatsApp
           </a>
         </div>
@@ -176,7 +176,7 @@ function StoreContent() {
 
       {/* Botón Flotante WhatsApp */}
       <a
-        href="https://wa.me/573000000000"
+        href="https://wa.me/573502334146"
         target="_blank"
         rel="noopener noreferrer"
         title="Chatea con nosotros por WhatsApp"

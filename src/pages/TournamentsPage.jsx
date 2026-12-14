@@ -73,7 +73,7 @@ export const TournamentsPage = () => {
 
                             <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
                                 <a
-                                    href="https://wa.me/573000000000?text=Hola%20Colombian%20Games,%20quisiera%20saber%20cuándo%20será%20el%20próximo%20torneo"
+                                    href="https://wa.me/573502334146?text=Hola%20Colombian%20Games,%20quisiera%20saber%20cuándo%20será%20el%20próximo%20torneo"
                                     target="_blank"
                                     rel="noopener noreferrer"
                                     className="inline-flex items-center gap-2 bg-[#25D366] hover:bg-[#20bd5a] text-white font-bold px-6 py-3 rounded-xl text-sm transition-transform active:scale-95 shadow-sm"
@@ -176,7 +176,7 @@ export const TournamentsPage = () => {
                                             </a>
                                         ) : (
                                             <a
-                                                href={`https://wa.me/573000000000?text=${encodeURIComponent(`Hola Colombian Games, me interesa inscribirme al torneo: ${torneo.name}`)}`}
+                                                href={`https://wa.me/573502334146?text=${encodeURIComponent(`Hola Colombian Games, me interesa inscribirme al torneo: ${torneo.name}`)}`}
                                                 target="_blank"
                                                 rel="noopener noreferrer"
                                                 className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs uppercase tracking-wide flex items-center justify-center gap-2 transition-all shadow-xs"

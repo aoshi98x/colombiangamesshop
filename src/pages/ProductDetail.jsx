@@ -210,7 +210,7 @@ export const ProductDetail = () => {
                             </button>
 
                             <a
-                                href={`https://wa.me/573000000000?text=${whatsappMessage}`}
+                                href={`https://wa.me/573502334146?text=${whatsappMessage}`}
                                 target="_blank"
                                 rel="noopener noreferrer"
                                 className="py-3.5 px-5 rounded-xl font-bold text-sm border border-emerald-500 text-emerald-600 hover:bg-emerald-50 flex items-center justify-center gap-2 transition-colors"

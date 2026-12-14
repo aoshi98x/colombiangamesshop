@@ -5,7 +5,7 @@ import { useCart } from '../context/CartContext';
 import { formatCOP, FALLBACK_IMAGE } from '../hooks/useProducts';
 import { createMercadoPagoPreference } from '../services/mercadoPago';
 
-const WHATSAPP_PHONE = "573000000000"; // 👈 Reemplaza con tu número de WhatsApp de ventas (con código de país 57)
+const WHATSAPP_PHONE = "573502334146";
 
 export const CartDrawer = () => {
     const { cart, isCartOpen, setIsCartOpen, removeFromCart, updateQuantity, totalPrice, clearCart } = useCart();

@@ -24,8 +24,7 @@ const FacebookIcon = ({ className = "w-6 h-6" }) => (
 );
 
 export const ContactPage = () => {
-    // Número temporal de WhatsApp para fácil edición futura
-    const WHATSAPP_NUMBER = "573000000000";
+    const WHATSAPP_NUMBER = "573502334146";
     const WHATSAPP_URL = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent('¡Hola Colombian Games! Quisiera más información sobre sus productos y eventos.')}`;
 
     return (
